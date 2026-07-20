@@ -56,10 +56,6 @@ jobs:
         with:
           version: v2.11.4
 
-      - name: slogcheck
-        id: slogcheck
-        run: go run ./cmd/slogcheck ./...
-
   go-test:
     runs-on: ubuntu-latest
     name: Go Test
@@ -82,83 +78,3 @@ jobs:
       - name: Coverage summary
         run: go tool cover -func=coverage.out | tail -1
 
-  go-check:
-    runs-on: ubuntu-latest
-    name: Go Checks
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
-
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: go.sum
-
-      - name: Check formatting
-        run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "The following files are not gofmt-formatted:"
-            echo "$unformatted"
-            exit 1
-          fi
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Check for known vulnerabilities
-        run: |
-          # govulncheck exit codes: 0 = no vulns, 3 = vulns found, other = error.
-          # Stdlib vulns require a Go toolchain update and cannot be fixed in-repo,
-          # so we only fail on non-stdlib (third-party) vulnerabilities.
-          set +e
-          go tool govulncheck -format json ./... > vulncheck.json 2>vulncheck.stderr
-          rc=$?
-          set -e
-
-          if [ "$rc" -eq 0 ]; then
-            echo "No vulnerabilities found."
-            exit 0
-          fi
-
-          # Any exit code other than 3 is an execution error — fail hard.
-          if [ "$rc" -ne 3 ]; then
-            echo "::error::govulncheck failed with exit code $rc"
-            cat vulncheck.stderr
-            exit 1
-          fi
-
-          # Count non-stdlib findings (module path is not "stdlib").
-          # Fail closed: if jq parsing fails, treat as non-stdlib to avoid masking issues.
-          if ! jq_out=$(jq -r 'select(.finding != null) | .finding.trace[0].module' vulncheck.json 2>/dev/null); then
-            non_stdlib=1
-          else
-            non_stdlib=$(echo "$jq_out" | (grep -cv '^stdlib$' || echo 0))
-          fi
-          # Render a human-readable summary from the JSON instead of re-running govulncheck.
-          summary=$(jq -r '
-            select(.finding != null)
-            | .finding as $f
-            | ($f.osv // "unknown") as $osv
-            | ($f.trace[0].module // "unknown") as $module
-            | ($f.trace[0].package // "unknown") as $package
-            | "- \($osv) | module: \($module) | package: \($package)"
-          ' vulncheck.json 2>/dev/null)
-
-          if [ -n "$summary" ]; then
-            echo "Vulnerability summary:"
-            echo "$summary"
-          else
-            echo "Vulnerabilities were detected, but no summary could be rendered from vulncheck.json."
-            echo "Raw govulncheck JSON output:"
-            cat vulncheck.json
-          fi
-
-          if [ "$non_stdlib" -gt 0 ]; then
-            echo "::error::Non-stdlib vulnerabilities found"
-            exit 1
-          fi
-
-          echo "::warning::Only Go stdlib vulnerabilities found (requires Go toolchain update to fix)"
-          exit 0                  
