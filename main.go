@@ -49,6 +49,7 @@ func main() {
 	}
 
 	for _, installation := range githubInstallations {
+		// okay this is a comment
 		fmt.Printf("%s/%s\n", installation.GetAccount().GetLogin(), installation.GetAccount().GetType())
 		tokenSource := githubauth.NewInstallationTokenSource(installation.GetID(), appTokenSource)
 		hc := oauth2.NewClient(ctx, tokenSource)
