@@ -67,6 +67,7 @@ func main() {
 }
 
 func mustGetenv(key string) string {
+	fmt.Println("hah")
 	v := os.Getenv(key)
 	if v == "" {
 		panic(fmt.Sprintf("environment variable %s is not set", key))
