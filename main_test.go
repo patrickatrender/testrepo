@@ -11,6 +11,7 @@ func TestFails(t *testing.T) {
 	got := mustGetenv("TEST_FAILS")
 	if got != "hello" {
 		t.Fatalf("mustGetenv() = %q, want %q", got, "hello")
+	}
 }
 
 func TestMustGetenv_ReturnsValueWhenSet(t *testing.T) {
