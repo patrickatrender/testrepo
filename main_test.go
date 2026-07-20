@@ -8,6 +8,8 @@ import (
 func TestFails(t *testing.T) {
 	t.Setenv("TEST_FAILS", "hello")
 
+	panic("this test is expected to fail")
+
 	got := mustGetenv("TEST_FAILS")
 	if got != "hello" {
 		t.Fatalf("mustGetenv() = %q, want %q", got, "hello")
