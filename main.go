@@ -40,8 +40,6 @@ func main() {
 		panic(fmt.Errorf("GitHub rejected the app JWT for app ID %d using key %q: %w", appID, keyPath, err))
 	}
 
-	println(app.GetSlug())
-
 	// list intstallations
 	githubInstallations, _, err := appClient.Apps.ListInstallations(ctx, nil)
 	if err != nil {
