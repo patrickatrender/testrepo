@@ -35,7 +35,7 @@ func main() {
 		panic(err)
 	}
 
-	app, _, err := appClient.Apps.Get(ctx, "")
+	_, _, err = appClient.Apps.Get(ctx, "")
 	if err != nil {
 		panic(fmt.Errorf("GitHub rejected the app JWT for app ID %d using key %q: %w", appID, keyPath, err))
 	}
