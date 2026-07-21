@@ -102,7 +102,7 @@ func run(args []string, stdout, stderr *os.File) int {
 
 	lister, err := newGitHubAPILister(ctx, cfg.AppID, cfg.PrivateKeyPath)
 	if err != nil {
-		fmt.Fprintf(stderr, "failed to initialize GitHub client: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "failed to initialize GitHub client: %v\n", err)
 		return 1
 	}
 
