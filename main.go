@@ -35,7 +35,7 @@ func main() {
 		panic(err)
 	}
 
-	app, _, err := appClient.Apps.Get(ctx, "")
+	_, _, err = appClient.Apps.Get(ctx, "")
 	if err != nil {
 		panic(fmt.Errorf("GitHub rejected the app JWT for app ID %d using key %q: %w", appID, keyPath, err))
 	}
@@ -47,7 +47,6 @@ func main() {
 	}
 
 	for _, installation := range githubInstallations {
-		// okay this is a comment
 		fmt.Printf("%s/%s\n", installation.GetAccount().GetLogin(), installation.GetAccount().GetType())
 		tokenSource := githubauth.NewInstallationTokenSource(installation.GetID(), appTokenSource)
 		hc := oauth2.NewClient(ctx, tokenSource)
