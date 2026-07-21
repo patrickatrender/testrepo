@@ -1,12 +1,12 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -91,7 +91,7 @@ type githubAPILister struct {
 	appTokenSource oauth2.TokenSource
 }
 
-func run(args []string, stdout, stderr *os.File) int {
+func run(args []string, stdout, stderr io.Writer) int {
 	cfg, err := parseConfig(args, os.Getenv)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "configuration error: %v\n", err)
@@ -119,11 +119,11 @@ func run(args []string, stdout, stderr *os.File) int {
 	}
 
 	if cfg.OutputPath != "" {
-		if err := os.MkdirAll(filepath.Dir(cfg.OutputPath), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(cfg.OutputPath), 0o700); err != nil {
 			_, _ = fmt.Fprintf(stderr, "failed to create output directory: %v\n", err)
 			return 1
 		}
-		if err := os.WriteFile(cfg.OutputPath, output, 0o644); err != nil {
+		if err := os.WriteFile(cfg.OutputPath, output, 0o600); err != nil {
 			_, _ = fmt.Fprintf(stderr, "failed to write report: %v\n", err)
 			return 1
 		}
@@ -143,7 +143,7 @@ func run(args []string, stdout, stderr *os.File) int {
 
 func parseConfig(args []string, getenv func(string) string) (config, error) {
 	fs := flag.NewFlagSet("audit", flag.ContinueOnError)
-	fs.SetOutput(bytes.NewBuffer(nil))
+	fs.SetOutput(io.Discard)
 
 	cfg := config{}
 	fs.StringVar(&cfg.Format, "format", "text", "output format: text or json")
@@ -209,18 +209,26 @@ func newGitHubAPILister(ctx context.Context, appID int64, keyPath string) (*gith
 }
 
 func (l *githubAPILister) ListInstallations(ctx context.Context) ([]installation, error) {
-	githubInstallations, _, err := l.appClient.Apps.ListInstallations(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
+	installations := make([]installation, 0, 32)
+	opts := &github.ListOptions{PerPage: 100}
+	for {
+		githubInstallations, resp, err := l.appClient.Apps.ListInstallations(ctx, opts)
+		if err != nil {
+			return nil, err
+		}
 
-	installations := make([]installation, 0, len(githubInstallations))
-	for _, inst := range githubInstallations {
-		installations = append(installations, installation{
-			ID:           inst.GetID(),
-			AccountLogin: inst.GetAccount().GetLogin(),
-			AccountType:  inst.GetAccount().GetType(),
-		})
+		for _, inst := range githubInstallations {
+			installations = append(installations, installation{
+				ID:           inst.GetID(),
+				AccountLogin: inst.GetAccount().GetLogin(),
+				AccountType:  inst.GetAccount().GetType(),
+			})
+		}
+
+		if resp.NextPage == 0 {
+			break
+		}
+		opts.Page = resp.NextPage
 	}
 
 	sort.Slice(installations, func(i, j int) bool {
@@ -238,22 +246,30 @@ func (l *githubAPILister) ListReposForInstallation(ctx context.Context, installa
 		return nil, err
 	}
 
-	results, _, err := client.Apps.ListRepos(ctx, nil)
-	if err != nil {
-		return nil, fmt.Errorf("installation token request failed for installation %d: %w", installationID, err)
-	}
+	repos := make([]repo, 0, 128)
+	opts := &github.ListOptions{PerPage: 100}
+	for {
+		results, resp, err := client.Apps.ListRepos(ctx, opts)
+		if err != nil {
+			return nil, fmt.Errorf("installation token request failed for installation %d: %w", installationID, err)
+		}
 
-	repos := make([]repo, 0, len(results.Repositories))
-	for _, r := range results.Repositories {
-		repos = append(repos, repo{
-			Owner:         r.GetOwner().GetLogin(),
-			Name:          r.GetName(),
-			Archived:      r.GetArchived(),
-			Private:       r.GetPrivate(),
-			HasIssues:     r.GetHasIssues(),
-			HasWiki:       r.GetHasWiki(),
-			DefaultBranch: r.GetDefaultBranch(),
-		})
+		for _, r := range results.Repositories {
+			repos = append(repos, repo{
+				Owner:         r.GetOwner().GetLogin(),
+				Name:          r.GetName(),
+				Archived:      r.GetArchived(),
+				Private:       r.GetPrivate(),
+				HasIssues:     r.GetHasIssues(),
+				HasWiki:       r.GetHasWiki(),
+				DefaultBranch: r.GetDefaultBranch(),
+			})
+		}
+
+		if resp.NextPage == 0 {
+			break
+		}
+		opts.Page = resp.NextPage
 	}
 
 	sort.Slice(repos, func(i, j int) bool {
