@@ -108,28 +108,28 @@ func run(args []string, stdout, stderr *os.File) int {
 
 	report, err := buildAuditReport(ctx, lister, cfg.OwnerFilter, cfg.RepoFilter)
 	if err != nil {
-		fmt.Fprintf(stderr, "audit failed: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "audit failed: %v\n", err)
 		return 1
 	}
 
 	output, err := renderReport(report, cfg.Format)
 	if err != nil {
-		fmt.Fprintf(stderr, "render failed: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "render failed: %v\n", err)
 		return 1
 	}
 
 	if cfg.OutputPath != "" {
 		if err := os.MkdirAll(filepath.Dir(cfg.OutputPath), 0o755); err != nil {
-			fmt.Fprintf(stderr, "failed to create output directory: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "failed to create output directory: %v\n", err)
 			return 1
 		}
 		if err := os.WriteFile(cfg.OutputPath, output, 0o644); err != nil {
-			fmt.Fprintf(stderr, "failed to write report: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "failed to write report: %v\n", err)
 			return 1
 		}
 	} else {
 		if _, err := stdout.Write(output); err != nil {
-			fmt.Fprintf(stderr, "failed to write output: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "failed to write output: %v\n", err)
 			return 1
 		}
 	}
@@ -369,21 +369,21 @@ func renderReport(report auditReport, format string) ([]byte, error) {
 		return append(data, '\n'), nil
 	case "text":
 		var b strings.Builder
-		fmt.Fprintf(&b, "Generated: %s\n", report.GeneratedAt)
-		fmt.Fprintf(&b, "Installations: %d\n", report.InstallationCount)
-		fmt.Fprintf(&b, "Repositories: %d\n", report.RepoCount)
-		fmt.Fprintf(&b, "Violations: %d\n", report.ViolationCount)
+		_, _ = fmt.Fprintf(&b, "Generated: %s\n", report.GeneratedAt)
+		_, _ = fmt.Fprintf(&b, "Installations: %d\n", report.InstallationCount)
+		_, _ = fmt.Fprintf(&b, "Repositories: %d\n", report.RepoCount)
+		_, _ = fmt.Fprintf(&b, "Violations: %d\n", report.ViolationCount)
 
 		for _, inst := range report.Installations {
-			fmt.Fprintf(&b, "\n[%s/%s] installation=%d\n", inst.AccountLogin, inst.AccountType, inst.InstallationID)
+			_, _ = fmt.Fprintf(&b, "\n[%s/%s] installation=%d\n", inst.AccountLogin, inst.AccountType, inst.InstallationID)
 			for _, r := range inst.Repos {
 				status := "PASS"
 				if len(r.Violations) > 0 {
 					status = "FAIL"
 				}
-				fmt.Fprintf(&b, "- %s/%s [%s]\n", r.Owner, r.Name, status)
+				_, _ = fmt.Fprintf(&b, "- %s/%s [%s]\n", r.Owner, r.Name, status)
 				for _, v := range r.Violations {
-					fmt.Fprintf(&b, "  - %s: %s\n", v.Code, v.Message)
+					_, _ = fmt.Fprintf(&b, "  - %s: %s\n", v.Code, v.Message)
 				}
 			}
 		}
