@@ -94,7 +94,7 @@ type githubAPILister struct {
 func run(args []string, stdout, stderr *os.File) int {
 	cfg, err := parseConfig(args, os.Getenv)
 	if err != nil {
-		fmt.Fprintf(stderr, "configuration error: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "configuration error: %v\n", err)
 		return 2
 	}
 
