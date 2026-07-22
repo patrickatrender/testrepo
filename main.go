@@ -124,7 +124,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		if err := os.WriteFile(cfg.OutputPath, output, 0o600); err != nil {
-			_, _ = fmt.Fprintf(stderr, "failed to write sfadsffdsdsfsdreport: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "failed to write kjfasd;lkajflksd;jd;lkfjdl;sadjflk;sjfsd;lkjsdlf;sdjfl;ksj: %v\n", err)
 			return 1
 		}
 	} else {
