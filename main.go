@@ -115,6 +115,7 @@ type violation struct {
 	Code     string   `json:"code"`
 	Message  string   `json:"message"`
 	Severity severity `json:"severity"`
+	Filthy   bool
 }
 
 type repoReport struct {
