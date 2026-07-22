@@ -4,12 +4,15 @@ This app authenticates as a GitHub App, inspects every installation, and produce
 
 ## What the audit checks
 
-For each repository, the audit records metadata and policy violations:
+For each repository, the audit records metadata and policy violations. Every
+violation carries a severity (`low`, `medium`, or `high`):
 
-- `ARCHIVED_REPO`: repository is archived
-- `ISSUES_DISABLED`: issues are disabled
-- `WIKI_DISABLED`: wiki is disabled
-- `MISSING_DEFAULT_BRANCH`: default branch is empty
+- `ISSUES_DISABLED` (low): issues are disabled
+- `WIKI_DISABLED` (low): wiki is disabled
+- `NO_DESCRIPTION` (low): repository has no description
+- `NO_LICENSE` (medium): repository has no license
+- `ARCHIVED_REPO` (high): repository is archived
+- `MISSING_DEFAULT_BRANCH` (high): default branch is empty
 
 ## Required environment variables
 
@@ -30,6 +33,18 @@ Use JSON output:
 go run . --format json
 ```
 
+Use CSV output (one row per violation, plus a `PASS` row per clean repo):
+
+```bash
+go run . --format csv
+```
+
+Only report violations at or above a severity (`low`, `medium`, or `high`):
+
+```bash
+go run . --min-severity medium
+```
+
 Filter by installation owner and repo substring:
 
 ```bash
@@ -42,10 +57,11 @@ Write output to a file:
 go run . --format json --output reports/audit.json
 ```
 
-Fail with exit code `3` when any violations are found (CI-friendly):
+Fail with exit code `3` when any violations are found (CI-friendly). Combine
+with `--min-severity` to only fail on serious violations:
 
 ```bash
-go run . --fail-on-violation
+go run . --fail-on-violation --min-severity high
 ```
 
 ## Exit codes

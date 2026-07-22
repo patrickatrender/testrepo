@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -37,7 +38,7 @@ func TestParseConfig_Valid(t *testing.T) {
 		return values[key]
 	}
 
-	cfg, err := parseConfig([]string{"--format", "json", "--owner", "Acme", "--repo", "api", "--fail-on-violation"}, getenv)
+	cfg, err := parseConfig([]string{"--format", "json", "--owner", "Acme", "--repo", "api", "--fail-on-violation", "--min-severity", "medium"}, getenv)
 	if err != nil {
 		t.Fatalf("parseConfig() error = %v", err)
 	}
@@ -49,6 +50,27 @@ func TestParseConfig_Valid(t *testing.T) {
 	}
 	if !cfg.FailOnViolation {
 		t.Fatal("cfg.FailOnViolation = false, want true")
+	}
+	if cfg.MinSeverity != severityMedium {
+		t.Fatalf("cfg.MinSeverity = %v, want %v", cfg.MinSeverity, severityMedium)
+	}
+}
+
+func TestParseConfig_InvalidSeverity(t *testing.T) {
+	getenv := func(key string) string {
+		values := map[string]string{
+			"GITHUB_APP_ID":               "12345",
+			"GITHUB_APP_PRIVATE_KEY_PATH": "/tmp/key.pem",
+		}
+		return values[key]
+	}
+
+	_, err := parseConfig([]string{"--min-severity", "critical"}, getenv)
+	if err == nil {
+		t.Fatal("parseConfig() error = nil, want error")
+	}
+	if !strings.Contains(err.Error(), "must be low, medium, or high") {
+		t.Fatalf("parseConfig() error = %q, missing expected text", err.Error())
 	}
 }
 
@@ -65,7 +87,7 @@ func TestParseConfig_InvalidFormat(t *testing.T) {
 	if err == nil {
 		t.Fatal("parseConfig() error = nil, want error")
 	}
-	if !strings.Contains(err.Error(), "must be text or json") {
+	if !strings.Contains(err.Error(), "must be text, json, or csv") {
 		t.Fatalf("parseConfig() error = %q, missing expected text", err.Error())
 	}
 }
@@ -78,8 +100,8 @@ func TestBuildAuditReport_AppliesFiltersAndViolations(t *testing.T) {
 		},
 		reposByInst: map[int64][]repo{
 			1: {
-				{Owner: "acme", Name: "api", HasIssues: true, HasWiki: false, DefaultBranch: "main"},
-				{Owner: "acme", Name: "frontend", HasIssues: true, HasWiki: true, DefaultBranch: "main"},
+				{Owner: "acme", Name: "api", HasIssues: true, HasWiki: false, DefaultBranch: "main", Description: "an api"},
+				{Owner: "acme", Name: "frontend", HasIssues: true, HasWiki: true, DefaultBranch: "main", Description: "web", License: "MIT"},
 			},
 			2: {
 				{Owner: "other", Name: "tool", HasIssues: false, HasWiki: false, DefaultBranch: ""},
@@ -87,7 +109,7 @@ func TestBuildAuditReport_AppliesFiltersAndViolations(t *testing.T) {
 		},
 	}
 
-	report, err := buildAuditReport(context.Background(), lister, "acme", "api")
+	report, err := buildAuditReport(context.Background(), lister, "acme", "api", severityLow)
 	if err != nil {
 		t.Fatalf("buildAuditReport() error = %v", err)
 	}
@@ -98,13 +120,47 @@ func TestBuildAuditReport_AppliesFiltersAndViolations(t *testing.T) {
 	if report.RepoCount != 1 {
 		t.Fatalf("RepoCount = %d, want %d", report.RepoCount, 1)
 	}
-	if report.ViolationCount != 1 {
-		t.Fatalf("ViolationCount = %d, want %d", report.ViolationCount, 1)
+	if report.ViolationCount != 2 {
+		t.Fatalf("ViolationCount = %d, want %d", report.ViolationCount, 2)
 	}
 
 	violations := report.Installations[0].Repos[0].Violations
-	if len(violations) != 1 || violations[0].Code != "WIKI_DISABLED" {
-		t.Fatalf("violations = %#v, want one WIKI_DISABLED", violations)
+	if len(violations) != 2 {
+		t.Fatalf("violations = %#v, want two", violations)
+	}
+	// acme/api has issues + main branch but no wiki, description, or license.
+	if violations[0].Code != "WIKI_DISABLED" || violations[0].Severity != severityLow {
+		t.Fatalf("violations[0] = %#v, want low WIKI_DISABLED", violations[0])
+	}
+	if violations[1].Code != "NO_LICENSE" || violations[1].Severity != severityMedium {
+		t.Fatalf("violations[1] = %#v, want medium NO_LICENSE", violations[1])
+	}
+}
+
+func TestBuildAuditReport_MinSeverityFiltersLowViolations(t *testing.T) {
+	lister := fakeLister{
+		installations: []installation{
+			{ID: 1, AccountLogin: "acme", AccountType: "Organization"},
+		},
+		reposByInst: map[int64][]repo{
+			1: {
+				// No wiki (low) and no license (medium); default branch present.
+				{Owner: "acme", Name: "api", HasIssues: true, HasWiki: false, DefaultBranch: "main", Description: "an api"},
+			},
+		},
+	}
+
+	report, err := buildAuditReport(context.Background(), lister, "", "", severityMedium)
+	if err != nil {
+		t.Fatalf("buildAuditReport() error = %v", err)
+	}
+
+	if report.ViolationCount != 1 {
+		t.Fatalf("ViolationCount = %d, want %d", report.ViolationCount, 1)
+	}
+	violations := report.Installations[0].Repos[0].Violations
+	if len(violations) != 1 || violations[0].Code != "NO_LICENSE" {
+		t.Fatalf("violations = %#v, want only NO_LICENSE at/above medium", violations)
 	}
 }
 
@@ -112,7 +168,7 @@ func TestBuildAuditReport_PropagatesErrors(t *testing.T) {
 	wantErr := errors.New("boom")
 	lister := fakeLister{err: wantErr}
 
-	_, err := buildAuditReport(context.Background(), lister, "", "")
+	_, err := buildAuditReport(context.Background(), lister, "", "", severityLow)
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("buildAuditReport() error = %v, want %v", err, wantErr)
 	}
@@ -168,5 +224,45 @@ func TestRenderReport_TextContainsSummary(t *testing.T) {
 		if !strings.Contains(out, needle) {
 			t.Fatalf("output missing %q: %q", needle, out)
 		}
+	}
+}
+
+func TestRenderReport_CSV(t *testing.T) {
+	report := auditReport{
+		GeneratedAt: "2026-01-01T00:00:00Z",
+		MinSeverity: severityLow,
+		Installations: []installationReport{
+			{
+				InstallationID: 7,
+				AccountLogin:   "acme",
+				AccountType:    "Organization",
+				Repos: []repoReport{
+					{Owner: "acme", Name: "api", Violations: []violation{
+						{Code: "NO_LICENSE", Message: "repository has no license", Severity: severityMedium},
+					}},
+					{Owner: "acme", Name: "frontend"},
+				},
+			},
+		},
+	}
+
+	data, err := renderReport(report, "csv")
+	if err != nil {
+		t.Fatalf("renderReport() error = %v", err)
+	}
+
+	records, err := csv.NewReader(strings.NewReader(string(data))).ReadAll()
+	if err != nil {
+		t.Fatalf("csv.ReadAll() error = %v", err)
+	}
+	// header + one violation row + one PASS row.
+	if len(records) != 3 {
+		t.Fatalf("records = %d, want 3: %#v", len(records), records)
+	}
+	if records[1][5] != "NO_LICENSE" || records[1][4] != "medium" {
+		t.Fatalf("violation row = %#v, want medium NO_LICENSE", records[1])
+	}
+	if records[2][5] != "PASS" {
+		t.Fatalf("pass row = %#v, want PASS", records[2])
 	}
 }
