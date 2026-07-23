@@ -14,6 +14,10 @@ violation carries a severity (`low`, `medium`, or `high`):
 - `ARCHIVED_REPO` (high): repository is archived
 - `MISSING_DEFAULT_BRANCH` (high): default branch is empty
 
+Every report also includes a per-severity breakdown of the total violation
+count. In text output it appears as a `By severity: high=… medium=… low=…`
+line; in JSON it is the `severity_counts` object.
+
 ## Required environment variables
 
 - `GITHUB_APP_ID`: numeric GitHub App ID

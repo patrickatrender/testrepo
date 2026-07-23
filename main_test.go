@@ -164,6 +164,34 @@ func TestBuildAuditReport_MinSeverityFiltersLowViolations(t *testing.T) {
 	}
 }
 
+func TestBuildAuditReport_CountsViolationsBySeverity(t *testing.T) {
+	lister := fakeLister{
+		installations: []installation{
+			{ID: 1, AccountLogin: "acme", AccountType: "Organization"},
+		},
+		reposByInst: map[int64][]repo{
+			1: {
+				// no issues (low), no wiki (low), no description (low),
+				// no license (medium), archived (high), no default branch (high).
+				{Owner: "acme", Name: "api", Archived: true},
+			},
+		},
+	}
+
+	report, err := buildAuditReport(context.Background(), lister, "", "", severityLow)
+	if err != nil {
+		t.Fatalf("buildAuditReport() error = %v", err)
+	}
+
+	if report.ViolationCount != 6 {
+		t.Fatalf("ViolationCount = %d, want 6", report.ViolationCount)
+	}
+	want := severityBreakdown{Low: 3, Medium: 1, High: 2}
+	if report.SeverityCounts != want {
+		t.Fatalf("SeverityCounts = %+v, want %+v", report.SeverityCounts, want)
+	}
+}
+
 func TestBuildAuditReport_PropagatesErrors(t *testing.T) {
 	wantErr := errors.New("boom")
 	lister := fakeLister{err: wantErr}
@@ -212,6 +240,7 @@ func TestRenderReport_TextContainsSummary(t *testing.T) {
 		InstallationCount: 2,
 		RepoCount:         3,
 		ViolationCount:    4,
+		SeverityCounts:    severityBreakdown{Low: 1, Medium: 1, High: 2},
 	}
 
 	data, err := renderReport(report, "text")
@@ -220,7 +249,7 @@ func TestRenderReport_TextContainsSummary(t *testing.T) {
 	}
 
 	out := string(data)
-	for _, needle := range []string{"Installations: 2", "Repositories: 3", "Violations: 4"} {
+	for _, needle := range []string{"Installations: 2", "Repositories: 3", "Violations: 4", "By severity: high=2 medium=1 low=1"} {
 		if !strings.Contains(out, needle) {
 			t.Fatalf("output missing %q: %q", needle, out)
 		}
