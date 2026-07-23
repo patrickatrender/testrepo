@@ -138,12 +138,33 @@ type installationReport struct {
 	Repos          []repoReport `json:"repos"`
 }
 
+// severityBreakdown counts violations grouped by severity so reports can show
+// how the total violation count is distributed across low, medium, and high.
+type severityBreakdown struct {
+	Low    int `json:"low"`
+	Medium int `json:"medium"`
+	High   int `json:"high"`
+}
+
+// add records a single violation of the given severity in the breakdown.
+func (b *severityBreakdown) add(s severity) {
+	switch s {
+	case severityHigh:
+		b.High++
+	case severityMedium:
+		b.Medium++
+	case severityLow:
+		b.Low++
+	}
+}
+
 type auditReport struct {
 	GeneratedAt       string               `json:"generated_at"`
 	MinSeverity       severity             `json:"min_severity"`
 	InstallationCount int                  `json:"installation_count"`
 	RepoCount         int                  `json:"repo_count"`
 	ViolationCount    int                  `json:"violation_count"`
+	SeverityCounts    severityBreakdown    `json:"severity_counts"`
 	Installations     []installationReport `json:"installations"`
 }
 
@@ -411,6 +432,9 @@ func buildAuditReport(ctx context.Context, lister githubLister, ownerFilter, rep
 
 			report.RepoCount++
 			report.ViolationCount += len(violations)
+			for _, v := range violations {
+				report.SeverityCounts.add(v.Severity)
+			}
 		}
 
 		if len(instReport.Repos) > 0 {
@@ -496,6 +520,7 @@ func renderReport(report auditReport, format string) ([]byte, error) {
 		_, _ = fmt.Fprintf(&b, "Installations: %d\n", report.InstallationCount)
 		_, _ = fmt.Fprintf(&b, "Repositories: %d\n", report.RepoCount)
 		_, _ = fmt.Fprintf(&b, "Violations: %d\n", report.ViolationCount)
+		_, _ = fmt.Fprintf(&b, "By severity: high=%d medium=%d low=%d\n", report.SeverityCounts.High, report.SeverityCounts.Medium, report.SeverityCounts.Low)
 
 		for _, inst := range report.Installations {
 			_, _ = fmt.Fprintf(&b, "\n[%s/%s] installation=%d\n", inst.AccountLogin, inst.AccountType, inst.InstallationID)
