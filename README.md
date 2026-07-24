@@ -11,6 +11,7 @@ violation carries a severity (`low`, `medium`, or `high`):
 - `WIKI_DISABLED` (low): wiki is disabled
 - `NO_DESCRIPTION` (low): repository has no description
 - `NO_LICENSE` (medium): repository has no license
+- `NON_STANDARD_DEFAULT_BRANCH` (medium): default branch is set but is not `main` or `master`
 - `ARCHIVED_REPO` (high): repository is archived
 - `MISSING_DEFAULT_BRANCH` (high): default branch is empty
 

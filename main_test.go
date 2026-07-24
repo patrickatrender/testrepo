@@ -192,6 +192,48 @@ func TestBuildAuditReport_CountsViolationsBySeverity(t *testing.T) {
 	}
 }
 
+func TestEvaluatePolicy_NonStandardDefaultBranch(t *testing.T) {
+	base := repo{
+		Owner:       "acme",
+		Name:        "api",
+		HasIssues:   true,
+		HasWiki:     true,
+		Description: "an api",
+		License:     "MIT",
+	}
+
+	tests := []struct {
+		name          string
+		defaultBranch string
+		wantCode      string // "" means no violation expected
+	}{
+		{name: "main passes", defaultBranch: "main", wantCode: ""},
+		{name: "master passes", defaultBranch: "master", wantCode: ""},
+		{name: "uppercase Main passes", defaultBranch: "Main", wantCode: ""},
+		{name: "develop flagged", defaultBranch: "develop", wantCode: "NON_STANDARD_DEFAULT_BRANCH"},
+		{name: "empty branch is missing-branch, not non-standard", defaultBranch: "", wantCode: "MISSING_DEFAULT_BRANCH"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := base
+			r.DefaultBranch = tt.defaultBranch
+
+			violations := evaluatePolicy(r, severityLow)
+
+			var found string
+			for _, v := range violations {
+				if v.Code == "NON_STANDARD_DEFAULT_BRANCH" || v.Code == "MISSING_DEFAULT_BRANCH" {
+					found = v.Code
+				}
+			}
+			if found != tt.wantCode {
+				t.Fatalf("branch %q: got code %q, want %q (violations=%#v)", tt.defaultBranch, found, tt.wantCode, violations)
+			}
+		})
+	}
+}
+
 func TestBuildAuditReport_PropagatesErrors(t *testing.T) {
 	wantErr := errors.New("boom")
 	lister := fakeLister{err: wantErr}

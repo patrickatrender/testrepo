@@ -482,6 +482,13 @@ func evaluatePolicy(r repo, minSeverity severity) []violation {
 			Severity: severityMedium,
 		})
 	}
+	if branch := strings.TrimSpace(r.DefaultBranch); branch != "" && !isStandardDefaultBranch(branch) {
+		violations = append(violations, violation{
+			Code:     "NON_STANDARD_DEFAULT_BRANCH",
+			Message:  fmt.Sprintf("default branch %q is not main or master", branch),
+			Severity: severityMedium,
+		})
+	}
 	if r.Archived {
 		violations = append(violations, violation{
 			Code:     "ARCHIVED_REPO",
@@ -507,7 +514,19 @@ func evaluatePolicy(r repo, minSeverity severity) []violation {
 	return filtered
 }
 
-func renderReport(report auditReport, format string, summaryOnly bool) ([]byte, error) {
+// isStandardDefaultBranch reports whether name is one of the conventional
+// default branch names. The comparison is case-insensitive so that "Main" and
+// "MASTER" are treated the same as their lowercase forms.
+func isStandardDefaultBranch(name string) bool {
+	switch strings.ToLower(name) {
+	case "main", "master":
+		return true
+	default:
+		return false
+	}
+}
+
+func renderReport(report auditReport, format string) ([]byte, error) {
 	switch format {
 	case "json":
 		data, err := json.MarshalIndent(report, "", "  ")
