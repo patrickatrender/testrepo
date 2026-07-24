@@ -49,6 +49,12 @@ Only report violations at or above a severity (`low`, `medium`, or `high`):
 go run . --min-severity medium
 ```
 
+Print only the aggregate counts in text output, without per-repository detail:
+
+```bash
+go run . --summary
+```
+
 Filter by installation owner and repo substring:
 
 ```bash
