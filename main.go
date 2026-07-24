@@ -33,6 +33,7 @@ type config struct {
 	RepoFilter      string
 	OutputPath      string
 	FailOnViolation bool
+	SummaryOnly     bool
 	MinSeverity     severity
 }
 
@@ -199,7 +200,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	output, err := renderReport(report, cfg.Format)
+	output, err := renderReport(report, cfg.Format, cfg.SummaryOnly)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "render failed: %v\n", err)
 		return 1
@@ -238,6 +239,7 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	fs.StringVar(&cfg.RepoFilter, "repo", "", "optional repository substring filter")
 	fs.StringVar(&cfg.OutputPath, "output", "", "optional output file path")
 	fs.BoolVar(&cfg.FailOnViolation, "fail-on-violation", false, "exit with status 3 when violations exist")
+	fs.BoolVar(&cfg.SummaryOnly, "summary", false, "in text output, print only the aggregate counts (no per-repo detail)")
 	minSeverityRaw := fs.String("min-severity", "low", "minimum severity to report: low, medium, or high")
 
 	if err := fs.Parse(args); err != nil {
@@ -505,7 +507,7 @@ func evaluatePolicy(r repo, minSeverity severity) []violation {
 	return filtered
 }
 
-func renderReport(report auditReport, format string) ([]byte, error) {
+func renderReport(report auditReport, format string, summaryOnly bool) ([]byte, error) {
 	switch format {
 	case "json":
 		data, err := json.MarshalIndent(report, "", "  ")
@@ -521,6 +523,10 @@ func renderReport(report auditReport, format string) ([]byte, error) {
 		_, _ = fmt.Fprintf(&b, "Repositories: %d\n", report.RepoCount)
 		_, _ = fmt.Fprintf(&b, "Violations: %d\n", report.ViolationCount)
 		_, _ = fmt.Fprintf(&b, "By severity: high=%d medium=%d low=%d\n", report.SeverityCounts.High, report.SeverityCounts.Medium, report.SeverityCounts.Low)
+
+		if summaryOnly {
+			return []byte(b.String()), nil
+		}
 
 		for _, inst := range report.Installations {
 			_, _ = fmt.Fprintf(&b, "\n[%s/%s] installation=%d\n", inst.AccountLogin, inst.AccountType, inst.InstallationID)

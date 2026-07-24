@@ -220,7 +220,7 @@ func TestRenderReport_JSON(t *testing.T) {
 		},
 	}
 
-	data, err := renderReport(report, "json")
+	data, err := renderReport(report, "json", false)
 	if err != nil {
 		t.Fatalf("renderReport() error = %v", err)
 	}
@@ -243,7 +243,7 @@ func TestRenderReport_TextContainsSummary(t *testing.T) {
 		SeverityCounts:    severityBreakdown{Low: 1, Medium: 1, High: 2},
 	}
 
-	data, err := renderReport(report, "text")
+	data, err := renderReport(report, "text", false)
 	if err != nil {
 		t.Fatalf("renderReport() error = %v", err)
 	}
@@ -253,6 +253,41 @@ func TestRenderReport_TextContainsSummary(t *testing.T) {
 		if !strings.Contains(out, needle) {
 			t.Fatalf("output missing %q: %q", needle, out)
 		}
+	}
+}
+
+func TestRenderReport_TextSummaryOnlyOmitsRepoDetail(t *testing.T) {
+	report := auditReport{
+		GeneratedAt:       "2026-01-01T00:00:00Z",
+		InstallationCount: 1,
+		RepoCount:         1,
+		ViolationCount:    1,
+		SeverityCounts:    severityBreakdown{Medium: 1},
+		Installations: []installationReport{
+			{
+				InstallationID: 7,
+				AccountLogin:   "acme",
+				AccountType:    "Organization",
+				Repos: []repoReport{
+					{Owner: "acme", Name: "api", Violations: []violation{
+						{Code: "NO_LICENSE", Message: "repository has no license", Severity: severityMedium},
+					}},
+				},
+			},
+		},
+	}
+
+	data, err := renderReport(report, "text", true)
+	if err != nil {
+		t.Fatalf("renderReport() error = %v", err)
+	}
+
+	out := string(data)
+	if !strings.Contains(out, "Violations: 1") {
+		t.Fatalf("summary output missing aggregate counts: %q", out)
+	}
+	if strings.Contains(out, "acme/api") || strings.Contains(out, "NO_LICENSE") {
+		t.Fatalf("summary-only output should omit per-repo detail: %q", out)
 	}
 }
 
@@ -275,7 +310,7 @@ func TestRenderReport_CSV(t *testing.T) {
 		},
 	}
 
-	data, err := renderReport(report, "csv")
+	data, err := renderReport(report, "csv", false)
 	if err != nil {
 		t.Fatalf("renderReport() error = %v", err)
 	}
