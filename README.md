@@ -1,4 +1,4 @@
-# GitHub App Installation Auditor
+# GitHub App Installation Auditorium
 
 This app authenticates as a GitHub App, inspects every installation, and produces an audit report for repositories visible to each installation token.
 
