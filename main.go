@@ -90,7 +90,7 @@ func parseSeverity(raw string) (severity, error) {
 	case "high":
 		return severityHigh, nil
 	default:
-		return 0, fmt.Errorf("invalid severity %q: must be low, medium, or high", raw)
+		return 0, fmt.Errorf("invalid severity %q: must be low, medium, or high - try again", raw)
 	}
 }
 
